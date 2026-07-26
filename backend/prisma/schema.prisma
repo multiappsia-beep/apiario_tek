@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  role         String   @default("user")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  apiaries Apiary[]
+
+  @@map("users")
+}
+
+model Apiary {
+  id        String   @id @default(cuid())
+  name      String
+  location  String?
+  latitude  Float?
+  longitude Float?
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hives Hive[]
+
+  @@map("apiaries")
+}
+
+model Hive {
+  id        String   @id @default(cuid())
+  name      String
+  position  String?
+  active    Boolean  @default(true)
+  apiaryId  String   @map("apiary_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  apiary       Apiary        @relation(fields: [apiaryId], references: [id], onDelete: Cascade)
+  devices      Device[]
+  readings     TelemetryReading[]
+  alerts       Alert[]
+  interventions Intervention[]
+
+  @@map("hives")
+}
+
+model Device {
+  id            String   @id @default(cuid())
+  deviceId      String   @unique @map("device_id")
+  model         String?
+  firmwareVersion String? @map("firmware_version")
+  hiveId        String?  @map("hive_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  hive     Hive?              @relation(fields: [hiveId], references: [id], onDelete: SetNull)
+  readings TelemetryReading[]
+
+  @@map("devices")
+}
+
+model TelemetryReading {
+  id          String   @id @default(cuid())
+  deviceId    String   @map("device_id")
+  hiveId      String?  @map("hive_id")
+  timestamp   DateTime
+  tempExtC    Float    @map("temp_ext_c")
+  humidityPct Float    @map("humidity_pct")
+  pressureHpa Float    @map("pressure_hpa")
+  tempNest1C  Float    @map("temp_nest1_c")
+  tempNest2C  Float    @map("temp_nest2_c")
+  weightG     Int?     @map("weight_g")
+  batteryMv   Int?     @map("battery_mv")
+  statusFlags String   @map("status_flags")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  hive   Hive?  @relation(fields: [hiveId], references: [id], onDelete: SetNull)
+
+  @@unique([deviceId, timestamp])
+  @@index([hiveId, timestamp])
+  @@index([timestamp])
+  @@map("telemetry_readings")
+}
+
+model AlertRule {
+  id        String   @id @default(cuid())
+  name      String
+  metric    String
+  operator  String
+  threshold Float
+  active    Boolean  @default(true)
+  hiveId    String?  @map("hive_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  alerts Alert[]
+
+  @@map("alert_rules")
+}
+
+model Alert {
+  id            String    @id @default(cuid())
+  alertRuleId   String    @map("alert_rule_id")
+  hiveId        String?   @map("hive_id")
+  message       String
+  value         Float
+  acknowledged  Boolean   @default(false)
+  acknowledgedAt DateTime? @map("acknowledged_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  alertRule AlertRule @relation(fields: [alertRuleId], references: [id], onDelete: Cascade)
+  hive      Hive?     @relation(fields: [hiveId], references: [id], onDelete: SetNull)
+
+  @@map("alerts")
+}
+
+model Intervention {
+  id        String   @id @default(cuid())
+  hiveId    String   @map("hive_id")
+  type      String
+  notes     String?
+  date      DateTime @default(now())
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  hive Hive @relation(fields: [hiveId], references: [id], onDelete: Cascade)
+
+  @@map("interventions")
+}
